@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CarpoolSync — Parental Carpool Coordinator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-btn[aria-selected="true"] {
+      background-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+    }
+    .rank-0 { background-color: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .rank-1 { background-color: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .rank-2 { background-color: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .rank-3 { background-color: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- Top App Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="car" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-tight">CarpoolSync</h1>
+          <p class="text-xs text-slate-500">U10 Eagles Soccer • Fall/Winter</p>
+        </div>
+      </div>
+
+      <!-- Active Member Switcher & API Connection -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="openApiModalBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition">
+          <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="apiStatusLabel">Demo Mode</span>
+        </button>
+        <div class="flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-1.5 border border-slate-200">
+        <span class="text-xs font-medium text-slate-500 hidden sm:inline">Acting as:</span>
+        <select id="activeMemberSelect" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1"></select>
+        <div id="activePermissionBadges" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto">
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5" data-tab="rankings" aria-selected="true">
+        <i data-lucide="grid-3x3" class="w-4 h-4"></i>
+        0–3 Rankings &amp; Routes
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5" data-tab="families" aria-selected="false">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        Families &amp; Permissions
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5" data-tab="messages" aria-selected="false">
+        <i data-lucide="message-square" class="w-4 h-4"></i>
+        Group Messages
+        <span id="msgUnreadBadge" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700">2</span>
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5" data-tab="schedule" aria-selected="false">
+        <i data-lucide="calendar" class="w-4 h-4"></i>
+        Schedule &amp; Categories
+      </button>
+    </div>
+  </header>
+
+  <!-- Permission Notice Banner (shown when View Only) -->
+  <div id="viewOnlyBanner" class="hidden bg-amber-50 border-b border-amber-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs text-amber-800">
+      <div class="flex items-center gap-2">
+        <i data-lucide="eye" class="w-4 h-4 shrink-0 text-amber-600"></i>
+        <span><strong>View-Only Access:</strong> You can view schedules, routes, and ETAs, but editing 0–3 rankings, attendance, or schedules is disabled for this member.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- TAB 1: 0-3 RANKINGS & ROUTES -->
+    <section id="tab-rankings" class="space-y-6">
+      <!-- Legend & Action Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-700 mr-1">Leg Rankings:</span>
+          <span class="px-2 py-1 rounded-md border font-medium rank-0">0 Can't</span>
+          <span class="px-2 py-1 rounded-md border font-medium rank-1">1 If needed</span>
+          <span class="px-2 py-1 rounded-md border font-medium rank-2">2 One way</span>
+          <span class="px-2 py-1 rounded-md border font-medium rank-3">3 Both ways</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="autoAssignBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            Auto-Assign &amp; Route
+          </button>
+        </div>
+      </div>
+
+      <!-- Availability Matrix -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Availability Matrix</h2>
+            <p class="text-xs text-slate-500">Tap Drop-off or Pick-up cells to cycle 0 → 1 → 2 → 3. Toggle child attendance per date.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[680px]">
+            <thead>
+              <tr id="matrixHeaderRow" class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600"></tr>
+            </thead>
+            <tbody id="matrixBody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Assigned Routes & ETAs -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="route" class="w-4 h-4 text-blue-600"></i>
+            Assigned Drivers, Routes &amp; Back-Calculated ETAs
+          </h2>
+          <span id="solverStatusText" class="text-xs text-slate-500"></span>
+        </div>
+        <div id="routesGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FAMILIES & PERMISSIONS -->
+    <section id="tab-families" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Households, Drivers &amp; Communication</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Manage multiple drivers per household, set <strong>Set Availability</strong> vs <strong>View Only</strong> access, group messaging rights, and SMS/Email reminder channels.</p>
+        </div>
+        <button type="button" id="openAddHouseholdBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Add Household
+        </button>
+      </div>
+      <div id="householdsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- TAB 3: GROUP MESSAGES -->
+    <section id="tab-messages" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Compose Card -->
+        <div class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 h-fit">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="send" class="w-4 h-4 text-blue-600"></i>
+              Message Whole Group
+            </h2>
+          </div>
+
+          <div id="messagingPermissionNotice" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+            <div class="font-semibold flex items-center gap-1.5">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+              Messaging Permission Required
+            </div>
+            <p id="messagingPermissionDetail"></p>
+          </div>
+
+          <form id="groupMessageForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Quick Templates</label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="msg-template-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition" data-text="Running about 5–10 minutes behind schedule on the pickup loop. Thanks for your patience!">Running 5–10m late</button>
+                <button type="button" class="msg-template-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition" data-text="Heads up: Field location moved to Westside Turf Field #3 for today's session.">Field change</button>
+                <button type="button" class="msg-template-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition" data-text="Urgent: Looking for a backup driver for tomorrow's pick-up leg. Please update your 0–3 ranking if you can help!">Need backup driver</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="groupMessageInput" class="block text-xs font-semibold text-slate-700 mb-1">Message</label>
+              <textarea id="groupMessageInput" rows="4" required placeholder="Write an update for all carpool families..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></textarea>
+            </div>
+
+            <div id="recipientBreakdown" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1"></div>
+
+            <button type="submit" id="sendGroupMsgBtn" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              Send to Whole Group
+            </button>
+          </form>
+        </div>
+
+        <!-- Message & Reminder History -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Group Broadcast &amp; Reminder Log</h2>
+              <p class="text-xs text-slate-500">Messages route automatically to each member's preferred Text (SMS) or Email channel.</p>
+            </div>
+          </div>
+          <div id="messageHistoryList" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SCHEDULE & CATEGORIES -->
+    <section id="tab-schedule" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Categories -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900">Activity Categories</h2>
+          </div>
+          <div id="categoriesList" class="space-y-2.5"></div>
+          <form id="addCategoryForm" class="pt-3 border-t border-slate-100 space-y-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Add Category</h3>
+            <input type="text" id="catNameInput" required placeholder="e.g., Scrimmage" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Arrive Early (min)</label>
+                <input type="number" id="catArriveInput" value="15" min="0" max="60" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Pickup Buffer (min)</label>
+                <input type="number" id="catPickupInput" value="10" min="0" max="60" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold transition">Add Category</button>
+          </form>
+        </div>
+
+        <!-- Events Schedule -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-slate-900">Activity Schedule</h2>
+          </div>
+          <div id="eventsList" class="space-y-2.5"></div>
+          <form id="addEventForm" class="pt-4 border-t border-slate-100 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Add Activity Date</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input type="text" id="evTitleInput" required placeholder="Activity title (e.g., Team Practice)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+              <select id="evCategorySelect" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"></select>
+              <input type="date" id="evDateInput" required value="2026-12-16" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+              <input type="text" id="evVenueInput" required placeholder="Venue (e.g., Riverside Park)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Start Time</label>
+                <input type="time" id="evStartInput" required value="17:00" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">End Time</label>
+                <input type="time" id="evEndInput" required value="18:30" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+              </div>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold transition">Add to Schedule</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Add Driver/Member to Household -->
+  <div id="memberModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Add Driver / Member</h3>
+        <button type="button" id="closeMemberModalBtn" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="addMemberForm" class="space-y-3">
+        <input type="hidden" id="memberHouseholdId" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+            <input type="text" id="memNameInput" required placeholder="e.g., Alex Chen" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Role / Relation</label>
+            <input type="text" id="memRoleInput" required placeholder="e.g., Dad, Caregiver" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Phone (SMS)</label>
+            <input type="text" id="memPhoneInput" required placeholder="555-0199" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Email</label>
+            <input type="email" id="memEmailInput" required placeholder="alex@example.com" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Schedule Access Permission</label>
+          <select id="memAccessInput" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+            <option value="set_availability">Set Availability (Can edit 0–3 rankings &amp; attendance)</option>
+            <option value="view_only">View Only (Read-only routes &amp; ETAs)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Reminder Channel</label>
+          <select id="memReminderInput" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+            <option value="sms">Text (SMS)</option>
+            <option value="email">Email</option>
+            <option value="both">Both (SMS &amp; Email)</option>
+            <option value="none">None (Off)</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-1">
+          <input type="checkbox" id="memCanMessageInput" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+          Allow sending messages to the whole group
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelMemberModalBtn" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Add Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Household -->
+  <div id="householdModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Add Household</h3>
+        <button type="button" id="closeHouseholdModalBtn" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="addHouseholdForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Family / Household Name</label>
+          <input type="text" id="hhNameInput" required placeholder="e.g., Martinez Family" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Kids (comma-separated)</label>
+            <input type="text" id="hhKidsInput" required placeholder="e.g., Lucas" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Passenger Seats</label>
+            <input type="number" id="hhSeatsInput" value="4" min="1" max="8" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Neighborhood / Address</label>
+          <input type="text" id="hhAddressInput" required placeholder="e.g., 420 Maple Ave" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+          <p class="text-xs font-semibold text-slate-700 mb-2">Primary Driver</p>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="hhDriverNameInput" required placeholder="Driver name" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+            <input type="text" id="hhDriverPhoneInput" required placeholder="Phone (555-0144)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+          </div>
+          <input type="email" id="hhDriverEmailInput" required placeholder="Email" class="mt-2 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelHouseholdModalBtn" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Save Household</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: FastAPI Backend Connection -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Backend API Connection</h3>
+        <button type="button" id="closeApiModalBtn" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">Sign in with your group invite code and email/phone, or stay in offline Demo Mode.</p>
+      <form id="apiConfigForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">API Base URL</label>
+          <input type="url" id="apiBaseUrlInput" placeholder="https://carpoolsync-api.onrender.com" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Group Invite Code</label>
+            <input type="text" id="apiInviteCodeInput" placeholder="EAGLES-U10" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm uppercase font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Your Email or Phone</label>
+            <input type="text" id="apiContactInput" placeholder="sarah.chen@example.com" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <details class="text-xs text-slate-500 pt-1">
+          <summary class="cursor-pointer font-medium text-slate-600 hover:text-slate-800">Advanced: Direct UUID / JWT Auth</summary>
+          <div class="space-y-2 mt-2">
+            <input type="text" id="apiGroupIdInput" placeholder="Group UUID (optional if using Invite Code)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs" />
+            <input type="password" id="apiJwtInput" placeholder="Supabase JWT token (optional)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+            <input type="text" id="apiMemberIdInput" placeholder="Member UUID (optional)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs" />
+          </div>
+        </details>
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" id="useDemoModeBtn" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Use Demo Mode</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Connect &amp; Sync</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    // --- STATE ---
+    const state = {
+      api: { enabled: false, baseUrl: '', groupId: '', jwt: '', memberId: '' },
+      activeTab: 'rankings',
+      activeMemberId: 'm_sarah',
+      categories: [
+        { id: 'cat_practice', name: 'Practice', color: 'blue', arrivalBuffer: 10, pickupBuffer: 5 },
+        { id: 'cat_game', name: 'Game', color: 'emerald', arrivalBuffer: 25, pickupBuffer: 10 },
+        { id: 'cat_tourn', name: 'Tournament', color: 'purple', arrivalBuffer: 35, pickupBuffer: 15 }
+      ],
+      households: [
+        {
+          id: 'hh_chen',
+          name: 'Chen Family',
+          address: '142 Oakridge Dr',
+          kids: ['Leo'],
+          seats: 4,
+          drivesCompleted: 3,
+          ridesReceived: 4,
+          distanceMin: 8,
+          members: [
+            { id: 'm_sarah', name: 'Sarah Chen', role: 'Mom', phone: '555-0101', email: 'sarah.chen@example.com', access: 'set_availability', canMessage: true, reminderChannel: 'sms' },
+            { id: 'm_david', name: 'David Chen', role: 'Dad', phone: '555-0102', email: 'david.chen@example.com', access: 'view_only', canMessage: true, reminderChannel: 'email' }
+          ]
+        },
+        {
+          id: 'hh_patel',
+          name: 'Patel Family',
+          address: '88 Birchwood Ln',
+          kids: ['Aarav'],
+          seats: 3,
+          drivesCompleted: 4,
+          ridesReceived: 3,
+          distanceMin: 11,
+          members: [
+            { id: 'm_maya', name: 'Maya Patel', role: 'Mom', phone: '555-0114', email: 'maya.patel@example.com', access: 'set_availability', canMessage: true, reminderChannel: 'both' },
+            { id: 'm_priya', name: 'Priya Patel', role: 'Grandma', phone: '555-0115', email: 'priya.patel@example.com', access: 'view_only', canMessage: false, reminderChannel: 'sms' }
+          ]
+        },
+        {
+          id: 'hh_rivera',
+          name: 'Rivera Family',
+          address: '305 Cedar Ct',
+          kids: ['Mia', 'Sofia'],
+          seats: 5,
+          drivesCompleted: 2,
+          ridesReceived: 4,
+          distanceMin: 14,
+          members: [
+            { id: 'm_carlos', name: 'Carlos Rivera', role: 'Dad', phone: '555-0128', email: 'carlos.r@example.com', access: 'set_availability', canMessage: true, reminderChannel: 'sms' },
+            { id: 'm_elena', name: 'Elena Rivera', role: 'Mom', phone: '555-0129', email: 'elena.r@example.com', access: 'set_availability', canMessage: false, reminderChannel: 'email' }
+          ]
+        },
+        {
+          id: 'hh_brooks',
+          name: 'Brooks Family',
+          address: '19 Willow Way',
+          kids: ['Noah'],
+          seats: 4,
+          drivesCompleted: 3,
+          ridesReceived: 2,
+          distanceMin: 6,
+          members: [
+            { id: 'm_jordan', name: 'Jordan Brooks', role: 'Parent', phone: '555-0136', email: 'jordan.b@example.com', access: 'set_availability', canMessage: true, reminderChannel: 'both' }
+          ]
+        }
+      ],
+      events: [
+        { id: 'ev_1', title: 'Tuesday Practice', categoryId: 'cat_practice', date: '2026-12-15', start: '17:00', end: '18:30', venue: 'Riverside Fields #2' },
+        { id: 'ev_2', title: 'Thursday Practice', categoryId: 'cat_practice', date: '2026-12-17', start: '17:00', end: '18:30', venue: 'Riverside Fields #2' },
+        { id: 'ev_3', title: 'Saturday League Game', categoryId: 'cat_game', date: '2026-12-19', start: '09:30', end: '11:00', venue: 'Westside Turf Complex' },
+        { id: 'ev_4', title: 'Winter Cup Qualifier', categoryId: 'cat_tourn', date: '2026-12-20', start: '10:00', end: '12:00', venue: 'Regional Sports Park' }
+      ],
+      // preferences[eventId][householdId] = { attending: bool, dropOff: 0..3, pickUp: 0..3 }
+      preferences: {
+        ev_1: {
+          hh_chen: { attending: true, dropOff: 3, pickUp: 3 },
+          hh_patel: { attending: true, dropOff: 2, pickUp: 2 },
+          hh_rivera: { attending: true, dropOff: 1, pickUp: 2 },
+          hh_brooks: { attending: true, dropOff: 0, pickUp: 1 }
+        },
+        ev_2: {
+          hh_chen: { attending: true, dropOff: 2, pickUp: 0 },
+          hh_patel: { attending: true, dropOff: 3, pickUp: 3 },
+          hh_rivera: { attending: true, dropOff: 2, pickUp: 3 },
+          hh_brooks: { attending: false, dropOff: 0, pickUp: 0 }
+        },
+        ev_3: {
+          hh_chen: { attending: true, dropOff: 1, pickUp: 2 },
+          hh_patel: { attending: true, dropOff: 2, pickUp: 1 },
+          hh_rivera: { attending: true, dropOff: 3, pickUp: 3 },
+          hh_brooks: { attending: true, dropOff: 3, pickUp: 2 }
+        },
+        ev_4: {
+          hh_chen: { attending: true, dropOff: 2, pickUp: 2 },
+          hh_patel: { attending: true, dropOff: 0, pickUp: 1 },
+          hh_rivera: { attending: true, dropOff: 2, pickUp: 3 },
+          hh_brooks: { attending: true, dropOff: 3, pickUp: 3 }
+        }
+      },
+      assignments: {}, // assignments[eventId] = { dropOff: {...}, pickUp: {...} }
+      messages: [
+        {
+          id: 'msg_1',
+          senderName: 'Sarah Chen',
+          senderRole: 'Chen Family • Mom',
+          timestamp: 'Today, 10:15 AM',
+          body: 'Reminder: Please enter your 0–3 rankings for next week’s Tuesday & Thursday practices before Sunday night so I can lock the routes!',
+          deliverySummary: { sms: 4, email: 3 }
+        },
+        {
+          id: 'msg_2',
+          senderName: 'Carlos Rivera',
+          senderRole: 'Rivera Family • Dad',
+          timestamp: 'Yesterday, 6:40 PM',
+          body: 'Westside Turf Complex parking lot B is under construction—let’s use the North Gate drop-off lane for Saturday’s game.',
+          deliverySummary: { sms: 4, email: 3 }
+        }
+      ]
+    };
+
+    // --- FASTAPI CLIENT ---
+    async function apiRequest(path, options = {}) {
+      if (!state.api.enabled || !state.api.baseUrl) return null;
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (state.api.jwt) headers['Authorization'] = `Bearer ${state.api.jwt}`;
+      else if (state.api.memberId) headers['x-member-id'] = state.api.memberId;
+
+      const res = await fetch(`${state.api.baseUrl.replace(/\/+$/, '')}${path}`, { ...options, headers });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try { const err = await res.json(); detail = err.detail || detail; } catch (_) {}
+        throw new Error(detail);
+      }
+      return res.json();
+    }
+
+    async function syncFromBackend() {
+      const data = await apiRequest(`/groups/${state.api.groupId}/bootstrap`);
+      if (!data) return;
+      if (Array.isArray(data.households) && data.households.length > 0) {
+        state.households = data.households.map(h => ({
+          id: h.id,
+          name: h.name,
+          address: h.address,
+          kids: h.kids || [],
+          seats: h.passenger_seats || 4,
+          drivesCompleted: h.drives_completed || 0,
+          ridesReceived: h.rides_received || 0,
+          distanceMin: 8,
+          members: (h.members || []).map(m => ({
+            id: m.id,
+            name: m.full_name,
+            role: m.role_label,
+            phone: m.phone || '',
+            email: m.email || '',
+            access: m.access_role,
+            canMessage: m.can_message,
+            reminderChannel: m.reminder_channel
+          }))
+        }));
+        const allM = getAllMembers();
+        if (allM.length > 0) state.activeMemberId = allM[0].id;
+      }
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        state.categories = data.categories.map(c => ({
+          id: c.id,
+          name: c.name,
+          color: c.color || 'blue',
+          arrivalBuffer: c.arrival_buffer_min,
+          pickupBuffer: c.pickup_buffer_min
+        }));
+      }
+      if (Array.isArray(data.events)) {
+        state.events = data.events.map(e => ({
+          id: e.id,
+          title: e.title,
+          categoryId: e.category_id,
+          date: e.event_date,
+          start: e.start_time,
+          end: e.end_time,
+          venue: e.venue_name
+        }));
+      }
+      if (Array.isArray(data.preferences)) {
+        state.preferences = {};
+        data.preferences.forEach(p => {
+          if (!state.preferences[p.event_id]) state.preferences[p.event_id] = {};
+          state.preferences[p.event_id][p.household_id] = {
+            attending: p.attending,
+            dropOff: p.drop_off_rank,
+            pickUp: p.pick_up_rank
+          };
+        });
+      }
+      if (Array.isArray(data.messages)) {
+        state.messages = data.messages.map(m => ({
+          id: m.id,
+          senderName: m.sender_name,
+          senderRole: m.sender_role,
+          timestamp: new Date(m.created_at).toLocaleString(),
+          body: m.body,
+          deliverySummary: { sms: m.sms_sent || 0, email: m.email_sent || 0 }
+        }));
+      }
+      solveAllRoutes();
+    }
+
+    // --- HELPERS ---
+    function getAllMembers() {
+      const list = [];
+      state.households.forEach(hh => {
+        hh.members.forEach(m => list.push({ ...m, householdId: hh.id, householdName: hh.name }));
+      });
+      return list;
+    }
+
+    function getActiveMember() {
+      return getAllMembers().find(m => m.id === state.activeMemberId) || getAllMembers()[0];
+    }
+
+    function canEditSchedule() {
+      return getActiveMember().access === 'set_availability';
+    }
+
+    function canMessageGroup() {
+      return !!getActiveMember().canMessage;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function addMinutesToTime(timeStr, deltaMin) {
+      const [h, m] = timeStr.split(':').map(Number);
+      let total = h * 60 + m + deltaMin;
+      total = ((total % 1440) + 1440) % 1440;
+      const hh = Math.floor(total / 60);
+      const mm = total % 60;
+      const ampm = hh >= 12 ? 'PM' : 'AM';
+      const h12 = hh % 12 === 0 ? 12 : hh % 12;
+      return `${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
+    }
+
+    function formatDateShort(dateStr) {
+      const d = new Date(dateStr + 'T12:00:00');
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function getCategory(catId) {
+      return state.categories.find(c => c.id === catId) || state.categories[0];
+    }
+
+    function ensurePref(eventId, hhId) {
+      if (!state.preferences[eventId]) state.preferences[eventId] = {};
+      if (!state.preferences[eventId][hhId]) {
+        state.preferences[eventId][hhId] = { attending: true, dropOff: 2, pickUp: 2 };
+      }
+      return state.preferences[eventId][hhId];
+    }
+
+    // --- SOLVER & ROUTING ---
+    function solveAllRoutes() {
+      state.assignments = {};
+      state.events.forEach(ev => {
+        const cat = getCategory(ev.categoryId);
+        const attendingHH = state.households.filter(hh => ensurePref(ev.id, hh.id).attending);
+        const totalKids = attendingHH.reduce((sum, hh) => sum + hh.kids.length, 0);
+
+        const assignLeg = (legKey, excludedHHIds = []) => {
+          if (totalKids === 0) {
+            return { status: 'empty', drivers: [], stops: [], totalKids: 0 };
+          }
+          // Score eligible households
+          const candidates = state.households
+            .filter(hh => !excludedHHIds.includes(hh.id))
+            .map(hh => {
+              const pref = ensurePref(ev.id, hh.id);
+              const rank = pref[legKey];
+              if (rank === 0) return null;
+              let base = rank === 3 ? 15 : rank === 2 ? 10 : -50;
+              const fairness = (hh.ridesReceived - hh.drivesCompleted) * 4;
+              const efficiency = Math.round((15 - hh.distanceMin) * 0.3);
+              return { hh, rank, score: base + fairness + efficiency };
+            })
+            .filter(Boolean)
+            .sort((a, b) => b.score - a.score);
+
+          const chosen = [];
+          let seatsCovered = 0;
+          for (const cand of candidates) {
+            if (seatsCovered >= totalKids) break;
+            chosen.push(cand);
+            seatsCovered += cand.hh.seats;
+          }
+
+          const gap = seatsCovered < totalKids;
+          const primary = chosen[0]?.hh || null;
+
+          // Pick specific driver from household (prefer someone with set_availability or first member)
+          const pickDriverName = (hh) => {
+            const avail = hh.members.find(m => m.access === 'set_availability');
+            return (avail || hh.members[0])?.name || hh.name;
+          };
+
+          // Build stops & back-calculated / forward ETAs
+          const stops = [];
+          if (primary) {
+            const otherAttending = attendingHH.filter(h => h.id !== primary.id);
+            if (legKey === 'dropOff') {
+              const targetArrivalOffset = -cat.arrivalBuffer;
+              let currentOffset = targetArrivalOffset;
+              const venueTime = addMinutesToTime(ev.start, currentOffset);
+              // Reverse build from venue
+              const reverseStops = [{ label: `${ev.venue} (Arrival)`, detail: `Target ${cat.arrivalBuffer}m early`, time: venueTime, isVenue: true }];
+              currentOffset -= primary.distanceMin;
+              [...otherAttending].reverse().forEach(h => {
+                reverseStops.unshift({
+                  label: `Pick up ${h.kids.join(' & ')}`,
+                  detail: h.address,
+                  time: addMinutesToTime(ev.start, currentOffset)
+                });
+                currentOffset -= 6; // 3m drive + 3m dwell
+              });
+              reverseStops.unshift({
+                label: `Depart ${primary.name}`,
+                detail: `Driver: ${pickDriverName(primary)} (${primary.seats} seats)`,
+                time: addMinutesToTime(ev.start, currentOffset)
+              });
+              stops.push(...reverseStops);
+            } else {
+              let currentOffset = cat.pickupBuffer;
+              stops.push({
+                label: `${ev.venue} (Depart)`,
+                detail: `Driver: ${pickDriverName(primary)} • +${cat.pickupBuffer}m buffer`,
+                time: addMinutesToTime(ev.end, currentOffset),
+                isVenue: true
+              });
+              currentOffset += primary.distanceMin;
+              otherAttending.forEach(h => {
+                stops.push({
+                  label: `Drop off ${h.kids.join(' & ')}`,
+                  detail: h.address,
+                  time: addMinutesToTime(ev.end, currentOffset)
+                });
+                currentOffset += 6;
+              });
+              stops.push({
+                label: `Arrive ${primary.name}`,
+                detail: primary.address,
+                time: addMinutesToTime(ev.end, currentOffset)
+              });
+            }
+          }
+
+          return {
+            status: gap ? 'gap' : 'ok',
+            totalKids,
+            seatsCovered,
+            drivers: chosen.map(c => ({ hh: c.hh, driverName: pickDriverName(c.hh), rank: c.rank })),
+            stops
+          };
+        };
+
+        const dropOff = assignLeg('dropOff');
+        // Enforce coupled constraint for rank 2 ("one direction only")
+        const coupledExcluded = dropOff.drivers
+          .filter(d => ensurePref(ev.id, d.hh.id).pickUp === 2 && ensurePref(ev.id, d.hh.id).dropOff === 2)
+          .map(d => d.hh.id);
+        const pickUp = assignLeg('pickUp', coupledExcluded);
+
+        state.assignments[ev.id] = { dropOff, pickUp };
+      });
+    }
+
+    // --- RENDERING ---
+    function renderAll() {
+      renderHeader();
+      renderRankingsAndRoutes();
+      renderFamilies();
+      renderMessages();
+      renderSchedule();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderHeader() {
+      const select = document.getElementById('activeMemberSelect');
+      const members = getAllMembers();
+      select.innerHTML = members.map(m =>
+        `<option value="${m.id}" ${m.id === state.activeMemberId ? 'selected' : ''}>${m.name} (${m.householdName})</option>`
+      ).join('');
+
+      const active = getActiveMember();
+      const badges = document.getElementById('activePermissionBadges');
+      const accessBadge = active.access === 'set_availability'
+        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Set Availability</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">View Only</span>`;
+      const msgBadge = active.canMessage
+        ? `<span class="hidden md:inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">Can Message</span>`
+        : `<span class="hidden md:inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-600">No Messaging</span>`;
+      badges.innerHTML = accessBadge + msgBadge;
+
+      document.getElementById('viewOnlyBanner').classList.toggle('hidden', canEditSchedule());
+      document.getElementById('autoAssignBtn').disabled = !canEditSchedule();
+      const dot = document.getElementById('apiStatusDot');
+      const lbl = document.getElementById('apiStatusLabel');
+      if (state.api.enabled) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        lbl.textContent = 'Live API';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        lbl.textContent = 'Demo Mode';
+      }
+    }
+
+    function renderRankingsAndRoutes() {
+      const headerRow = document.getElementById('matrixHeaderRow');
+      headerRow.innerHTML = `<th class="px-4 py-3 w-56">Date &amp; Activity</th>` +
+        state.households.map(hh => `
+          <th class="px-3 py-3 text-center">
+            <div class="font-bold text-slate-800">${hh.name}</div>
+            <div class="text-[11px] font-normal text-slate-500">${hh.kids.join(', ')} • ${hh.seats} seats</div>
+          </th>
+        `).join('');
+
+      const editable = canEditSchedule();
+      const tbody = document.getElementById('matrixBody');
+      tbody.innerHTML = state.events.map(ev => {
+        const cat = getCategory(ev.categoryId);
+        const cells = state.households.map(hh => {
+          const pref = ensurePref(ev.id, hh.id);
+          return `
+            <td class="px-3 py-3 text-center align-top">
+              <div class="flex flex-col items-center gap-1.5">
+                <button type="button" data-action="toggle-attend" data-ev="${ev.id}" data-hh="${hh.id}" ${!editable ? 'disabled' : ''}
+                  class="text-[11px] font-medium px-2 py-0.5 rounded-full border transition ${pref.attending ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200' : 'bg-slate-50 text-slate-400 border-slate-200 line-through'} disabled:opacity-60 disabled:cursor-not-allowed">
+                  ${pref.attending ? 'Attending' : 'Absent'}
+                </button>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="cycle-rank" data-leg="dropOff" data-ev="${ev.id}" data-hh="${hh.id}" ${!editable || !pref.attending ? 'disabled' : ''}
+                    class="w-14 py-1 rounded-lg border text-xs font-bold transition rank-${pref.dropOff} disabled:opacity-45 disabled:cursor-not-allowed" title="Drop-off ranking">
+                    Drop: ${pref.dropOff}
+                  </button>
+                  <button type="button" data-action="cycle-rank" data-leg="pickUp" data-ev="${ev.id}" data-hh="${hh.id}" ${!editable || !pref.attending ? 'disabled' : ''}
+                    class="w-14 py-1 rounded-lg border text-xs font-bold transition rank-${pref.pickUp} disabled:opacity-45 disabled:cursor-not-allowed" title="Pick-up ranking">
+                    Pick: ${pref.pickUp}
+                  </button>
+                </div>
+              </div>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-4 py-3">
+              <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-${cat.color}-100 text-${cat.color}-700 mb-1">${cat.name}</span>
+              <div class="font-semibold text-slate-900">${ev.title}</div>
+              <div class="text-xs text-slate-500">${formatDateShort(ev.date)} • ${addMinutesToTime(ev.start, 0)}–${addMinutesToTime(ev.end, 0)}</div>
+              <div class="text-[11px] text-slate-400">${ev.venue}</div>
+            </td>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+
+      // Render Routes
+      const routesGrid = document.getElementById('routesGrid');
+      routesGrid.innerHTML = state.events.map(ev => {
+        const res = state.assignments[ev.id];
+        if (!res) return '';
+        const cat = getCategory(ev.categoryId);
+
+        const renderLegCard = (legName, legKey, legData) => {
+          if (legData.status === 'empty') {
+            return `<div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-500">No kids attending.</div>`;
+          }
+          const isGap = legData.status === 'gap';
+          const primaryDriver = legData.drivers[0];
+          return `
+            <div class="p-3.5 rounded-xl border ${isGap ? 'bg-rose-50/60 border-rose-200' : 'bg-slate-50 border-slate-200'} space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider ${isGap ? 'text-rose-700' : 'text-slate-700'}">${legName}</span>
+                  <div class="text-xs font-semibold text-slate-900 mt-0.5">
+                    ${primaryDriver ? `Driver: ${primaryDriver.driverName} (${primaryDriver.hh.name})` : 'No driver available'}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${isGap ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Seat Gap (${legData.seatsCovered}/${legData.totalKids})</span>` : ''}
+                  ${primaryDriver ? `<button type="button" data-action="sim-cancel" data-ev="${ev.id}" data-leg="${legKey}" data-hh="${primaryDriver.hh.id}" ${!editable ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 disabled:opacity-50">Simulate Cancel</button>` : ''}
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                ${legData.stops.map(s => `
+                  <div class="flex items-start justify-between gap-2 text-xs">
+                    <div class="flex items-start gap-2">
+                      <span class="mt-1 w-2 h-2 rounded-full shrink-0 ${s.isVenue ? 'bg-blue-600' : 'bg-slate-400'}"></span>
+                      <div>
+                        <div class="font-medium text-slate-800">${s.label}</div>
+                        <div class="text-[11px] text-slate-500">${s.detail}</div>
+                      </div>
+                    </div>
+                    <span class="font-mono font-semibold text-slate-700 shrink-0">${s.time}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        };
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-${cat.color}-100 text-${cat.color}-700">${cat.name}</span>
+                  <h3 class="text-sm font-bold text-slate-900">${ev.title}</h3>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${formatDateShort(ev.date)} • ${ev.venue}</p>
+              </div>
+              <button type="button" data-action="send-reminder" data-ev="${ev.id}" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1 transition">
+                <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+                Send Reminders
+              </button>
+            </div>
+            <div class="grid grid-cols-1 gap-3">
+              ${renderLegCard('Drop-Off Leg', 'dropOff', res.dropOff)}
+              ${renderLegCard('Pick-Up Leg', 'pickUp', res.pickUp)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFamilies() {
+      const grid = document.getElementById('householdsGrid');
+      grid.innerHTML = state.households.map(hh => {
+        const balance = hh.drivesCompleted - hh.ridesReceived;
+        const balanceColor = balance >= 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50 border-amber-200';
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">${hh.name}</h3>
+                <p class="text-xs text-slate-500">${hh.address} • Kids: <strong>${hh.kids.join(', ')}</strong> • ${hh.seats} seats</p>
+              </div>
+              <div class="px-2.5 py-1 rounded-lg border text-xs font-semibold ${balanceColor}">
+                Fairness: ${balance > 0 ? '+' : ''}${balance} (${hh.drivesCompleted}D / ${hh.ridesReceived}R)
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Drivers &amp; Members (${hh.members.length})</span>
+                <button type="button" data-action="open-add-member" data-hh="${hh.id}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                  Add Driver / Member
+                </button>
+              </div>
+
+              ${hh.members.map(m => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        ${m.name}
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${m.role}</span>
+                      </div>
+                      <div class="text-xs text-slate-500">${m.phone} • ${m.email}</div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <div>
+                      <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Schedule Access</label>
+                      <select data-action="update-member-access" data-hh="${hh.id}" data-mem="${m.id}" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800">
+                        <option value="set_availability" ${m.access === 'set_availability' ? 'selected' : ''}>Set Availability</option>
+                        <option value="view_only" ${m.access === 'view_only' ? 'selected' : ''}>View Only</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Reminders Via</label>
+                      <select data-action="update-member-reminder" data-hh="${hh.id}" data-mem="${m.id}" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800">
+                        <option value="sms" ${m.reminderChannel === 'sms' ? 'selected' : ''}>Text (SMS)</option>
+                        <option value="email" ${m.reminderChannel === 'email' ? 'selected' : ''}>Email</option>
+                        <option value="both" ${m.reminderChannel === 'both' ? 'selected' : ''}>Both (SMS &amp; Email)</option>
+                        <option value="none" ${m.reminderChannel === 'none' ? 'selected' : ''}>Off</option>
+                      </select>
+                    </div>
+                    <div class="flex items-end">
+                      <label class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer">
+                        <span>Can Message</span>
+                        <input type="checkbox" data-action="toggle-member-msg" data-hh="${hh.id}" data-mem="${m.id}" ${m.canMessage ? 'checked' : ''} class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMessages() {
+      const active = getActiveMember();
+      const allowed = canMessageGroup();
+      const notice = document.getElementById('messagingPermissionNotice');
+      const detail = document.getElementById('messagingPermissionDetail');
+      const sendBtn = document.getElementById('sendGroupMsgBtn');
+      const msgInput = document.getElementById('groupMessageInput');
+
+      notice.classList.toggle('hidden', allowed);
+      if (!allowed) {
+        detail.textContent = `${active.name} (${active.householdName}) does not have group messaging permission. Switch to a member with messaging access or enable "Can Message" in Families & Permissions.`;
+      }
+      sendBtn.disabled = !allowed;
+      msgInput.disabled = !allowed;
+
+      // Recipient breakdown
+      const members = getAllMembers();
+      let smsCount = 0, emailCount = 0, bothCount = 0, offCount = 0;
+      members.forEach(m => {
+        if (m.reminderChannel === 'sms') smsCount++;
+        else if (m.reminderChannel === 'email') emailCount++;
+        else if (m.reminderChannel === 'both') bothCount++;
+        else offCount++;
+      });
+
+      document.getElementById('recipientBreakdown').innerHTML = `
+        <div class="font-semibold text-slate-700">Group Delivery Channels (${members.length} members):</div>
+        <div class="flex flex-wrap gap-2 mt-1">
+          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-medium">${smsCount} Text (SMS)</span>
+          <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-medium">${emailCount} Email</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">${bothCount} Both</span>
+          ${offCount > 0 ? `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-600 font-medium">${offCount} Off</span>` : ''}
+        </div>
+      `;
+
+      document.getElementById('msgUnreadBadge').textContent = state.messages.length;
+
+      const list = document.getElementById('messageHistoryList');
+      list.innerHTML = state.messages.map(msg => `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-sm font-bold text-slate-900">${msg.senderName}</span>
+              <span class="text-xs text-slate-500 ml-1.5">${msg.senderRole}</span>
+            </div>
+            <span class="text-xs text-slate-400">${msg.timestamp}</span>
+          </div>
+          <p class="text-sm text-slate-700 leading-relaxed">${msg.body}</p>
+          <div class="flex items-center gap-2 pt-1 text-[11px] text-slate-500">
+            <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200">Delivered via SMS: <strong>${msg.deliverySummary.sms}</strong></span>
+            <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200">Delivered via Email: <strong>${msg.deliverySummary.email}</strong></span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSchedule() {
+      const catList = document.getElementById('categoriesList');
+      catList.innerHTML = state.categories.map(c => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-${c.color}-500"></span>
+            <div>
+              <div class="text-sm font-semibold text-slate-900">${c.name}</div>
+              <div class="text-xs text-slate-500">Arrive ${c.arrivalBuffer}m early • Pickup +${c.pickupBuffer}m</div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      const evSelect = document.getElementById('evCategorySelect');
+      evSelect.innerHTML = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+      const editable = canEditSchedule();
+      const evList = document.getElementById('eventsList');
+      evList.innerHTML = state.events.map(ev => {
+        const cat = getCategory(ev.categoryId);
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-${cat.color}-100 text-${cat.color}-700">${cat.name}</span>
+                <span class="text-sm font-bold text-slate-900">${ev.title}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">${formatDateShort(ev.date)} • ${addMinutesToTime(ev.start, 0)} – ${addMinutesToTime(ev.end, 0)} • ${ev.venue}</div>
+            </div>
+            <button type="button" data-action="delete-event" data-ev="${ev.id}" ${!editable ? 'disabled' : ''} class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed transition" title="Remove event">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- EVENT LISTENERS ---
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        state.activeTab = target;
+        document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === target ? 'true' : 'false'));
+        ['rankings', 'families', 'messages', 'schedule'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+        });
+      });
+    });
+
+    document.getElementById('activeMemberSelect').addEventListener('change', (e) => {
+      state.activeMemberId = e.target.value;
+      const m = getActiveMember();
+      showToast(`Switched active user to ${m.name}`);
+      renderAll();
+    });
+
+    // API Connection Modal
+    const closeApiModal = () => document.getElementById('apiModal').classList.add('hidden');
+    document.getElementById('openApiModalBtn').addEventListener('click', () => {
+      document.getElementById('apiBaseUrlInput').value = state.api.baseUrl;
+      document.getElementById('apiGroupIdInput').value = state.api.groupId;
+      document.getElementById('apiJwtInput').value = state.api.jwt;
+      document.getElementById('apiMemberIdInput').value = state.api.memberId;
+      document.getElementById('apiModal').classList.remove('hidden');
+    });
+    document.getElementById('closeApiModalBtn').addEventListener('click', closeApiModal);
+    document.getElementById('useDemoModeBtn').addEventListener('click', () => {
+      state.api.enabled = false;
+      closeApiModal();
+      showToast('Switched to offline Demo Mode');
+      renderAll();
+    });
+    document.getElementById('apiConfigForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      state.api.baseUrl = document.getElementById('apiBaseUrlInput').value.trim();
+      const inviteCode = document.getElementById('apiInviteCodeInput').value.trim();
+      const contact = document.getElementById('apiContactInput').value.trim();
+      state.api.groupId = document.getElementById('apiGroupIdInput').value.trim();
+      state.api.jwt = document.getElementById('apiJwtInput').value.trim();
+      state.api.memberId = document.getElementById('apiMemberIdInput').value.trim();
+
+      if (!state.api.baseUrl) {
+        showToast('Enter your API Base URL');
+        return;
+      }
+
+      try {
+        state.api.enabled = true;
+        if (inviteCode && contact) {
+          const auth = await apiRequest('/auth/join', {
+            method: 'POST',
+            body: JSON.stringify({ invite_code: inviteCode, contact })
+          });
+          state.api.groupId = auth.group_id;
+          state.api.memberId = auth.member_id;
+          state.activeMemberId = auth.member_id;
+        } else if (!state.api.groupId) {
+          state.api.enabled = false;
+          showToast('Enter Invite Code + Email/Phone, or a Group UUID');
+          return;
+        }
+        await syncFromBackend();
+        closeApiModal();
+        showToast('Signed in & synced with CarpoolSync!');
+        renderAll();
+      } catch (err) {
+        state.api.enabled = false;
+        showToast(`Sign-in failed: ${err.message}`);
+        renderAll();
+      }
+    });
+
+    document.getElementById('autoAssignBtn').addEventListener('click', async () => {
+      if (state.api.enabled) {
+        try {
+          await apiRequest(`/groups/${state.api.groupId}/solve`, { method: 'POST' });
+        } catch (err) {
+          showToast(`Solve failed: ${err.message}`);
+          return;
+        }
+      }
+      solveAllRoutes();
+      document.getElementById('solverStatusText').textContent = 'Updated routes & ETAs just now';
+      showToast('Drivers assigned and ETAs recalculated!');
+      renderRankingsAndRoutes();
+      if (window.lucide) window.lucide.createIcons();
+    });
+
+    // Delegated clicks on Rankings & Routes
+    document.getElementById('tab-rankings').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn || btn.disabled) return;
+      const action = btn.dataset.action;
+      const evId = btn.dataset.ev;
+      const hhId = btn.dataset.hh;
+
+      if (action === 'toggle-attend') {
+        const pref = ensurePref(evId, hhId);
+        pref.attending = !pref.attending;
+        if (state.api.enabled) {
+          apiRequest(`/events/${evId}/preferences/${hhId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ attending: pref.attending, drop_off_rank: pref.dropOff, pick_up_rank: pref.pickUp })
+          }).catch(err => showToast(`Sync error: ${err.message}`));
+        }
+        solveAllRoutes();
+        renderAll();
+      } else if (action === 'cycle-rank') {
+        const pref = ensurePref(evId, hhId);
+        const leg = btn.dataset.leg;
+        pref[leg] = (pref[leg] + 1) % 4;
+        if (state.api.enabled) {
+          apiRequest(`/events/${evId}/preferences/${hhId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ attending: pref.attending, drop_off_rank: pref.dropOff, pick_up_rank: pref.pickUp })
+          }).catch(err => showToast(`Sync error: ${err.message}`));
+        }
+        solveAllRoutes();
+        renderAll();
+      } else if (action === 'sim-cancel') {
+        const leg = btn.dataset.leg;
+        const pref = ensurePref(evId, hhId);
+        pref[leg] = 0;
+        solveAllRoutes();
+        showToast(`Simulated cancellation — reassigned ${leg === 'dropOff' ? 'Drop-off' : 'Pick-up'} leg!`);
+        renderAll();
+      } else if (action === 'send-reminder') {
+        if (state.api.enabled) {
+          apiRequest(`/events/${evId}/reminders`, { method: 'POST' })
+            .catch(err => showToast(`Reminder API error: ${err.message}`));
+        }
+        const ev = state.events.find(x => x.id === evId);
+        const members = getAllMembers();
+        const smsCount = members.filter(m => m.reminderChannel === 'sms' || m.reminderChannel === 'both').length;
+        const emailCount = members.filter(m => m.reminderChannel === 'email' || m.reminderChannel === 'both').length;
+        const res = state.assignments[evId];
+        const dropDriver = res?.dropOff?.drivers[0]?.driverName || 'Unassigned';
+        const pickDriver = res?.pickUp?.drivers[0]?.driverName || 'Unassigned';
+        state.messages.unshift({
+          id: 'msg_' + Date.now(),
+          senderName: 'CarpoolSync Auto-Reminder',
+          senderRole: `${ev.title} (${formatDateShort(ev.date)})`,
+          timestamp: 'Just now',
+          body: `Route Reminder for ${ev.title} at ${ev.venue}: Drop-off driver is ${dropDriver}, Pick-up driver is ${pickDriver}.`,
+          deliverySummary: { sms: smsCount, email: emailCount }
+        });
+        showToast(`Dispatched reminders (${smsCount} SMS, ${emailCount} Email)`);
+        renderMessages();
+      }
+    });
+
+    // Delegated actions on Families & Permissions
+    document.getElementById('tab-families').addEventListener('change', (e) => {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      const hh = state.households.find(h => h.id === el.dataset.hh);
+      const mem = hh?.members.find(m => m.id === el.dataset.mem);
+      if (!mem) return;
+
+      if (el.dataset.action === 'update-member-access') {
+        mem.access = el.value;
+        if (state.api.enabled) {
+          apiRequest(`/members/${mem.id}`, { method: 'PATCH', body: JSON.stringify({ access_role: el.value }) })
+            .catch(err => showToast(`Sync error: ${err.message}`));
+        }
+        showToast(`${mem.name} access set to ${el.value === 'set_availability' ? 'Set Availability' : 'View Only'}`);
+        renderAll();
+      } else if (el.dataset.action === 'update-member-reminder') {
+        mem.reminderChannel = el.value;
+        if (state.api.enabled) {
+          apiRequest(`/members/${mem.id}`, { method: 'PATCH', body: JSON.stringify({ reminder_channel: el.value }) })
+            .catch(err => showToast(`Sync error: ${err.message}`));
+        }
+        showToast(`${mem.name} reminders set to ${el.value.toUpperCase()}`);
+        renderMessages();
+      } else if (el.dataset.action === 'toggle-member-msg') {
+        mem.canMessage = el.checked;
+        if (state.api.enabled) {
+          apiRequest(`/members/${mem.id}`, { method: 'PATCH', body: JSON.stringify({ can_message: el.checked }) })
+            .catch(err => showToast(`Sync error: ${err.message}`));
+        }
+        showToast(`${mem.name} group messaging ${el.checked ? 'enabled' : 'disabled'}`);
+        renderAll();
+      }
+    });
+
+    document.getElementById('tab-families').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action="open-add-member"]');
+      if (!btn) return;
+      document.getElementById('memberHouseholdId').value = btn.dataset.hh;
+      document.getElementById('memberModal').classList.remove('hidden');
+    });
+
+    // Member Modal
+    const closeMemberModal = () => document.getElementById('memberModal').classList.add('hidden');
+    document.getElementById('closeMemberModalBtn').addEventListener('click', closeMemberModal);
+    document.getElementById('cancelMemberModalBtn').addEventListener('click', closeMemberModal);
+    document.getElementById('addMemberForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const hh = state.households.find(h => h.id === document.getElementById('memberHouseholdId').value);
+      if (!hh) return;
+      const newMem = {
+        id: 'm_' + Date.now(),
+        name: document.getElementById('memNameInput').value.trim(),
+        role: document.getElementById('memRoleInput').value.trim(),
+        phone: document.getElementById('memPhoneInput').value.trim(),
+        email: document.getElementById('memEmailInput').value.trim(),
+        access: document.getElementById('memAccessInput').value,
+        reminderChannel: document.getElementById('memReminderInput').value,
+        canMessage: document.getElementById('memCanMessageInput').checked
+      };
+      hh.members.push(newMem);
+      e.target.reset();
+      closeMemberModal();
+      showToast(`Added ${newMem.name} to ${hh.name}`);
+      renderAll();
+    });
+
+    // Household Modal
+    const closeHHModal = () => document.getElementById('householdModal').classList.add('hidden');
+    document.getElementById('openAddHouseholdBtn').addEventListener('click', () => document.getElementById('householdModal').classList.remove('hidden'));
+    document.getElementById('closeHouseholdModalBtn').addEventListener('click', closeHHModal);
+    document.getElementById('cancelHouseholdModalBtn').addEventListener('click', closeHHModal);
+    document.getElementById('addHouseholdForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const hhId = 'hh_' + Date.now();
+      const newHH = {
+        id: hhId,
+        name: document.getElementById('hhNameInput').value.trim(),
+        address: document.getElementById('hhAddressInput').value.trim(),
+        kids: document.getElementById('hhKidsInput').value.split(',').map(s => s.trim()).filter(Boolean),
+        seats: parseInt(document.getElementById('hhSeatsInput').value, 10) || 4,
+        drivesCompleted: 0,
+        ridesReceived: 0,
+        distanceMin: 9,
+        members: [
+          {
+            id: 'm_' + Date.now(),
+            name: document.getElementById('hhDriverNameInput').value.trim(),
+            role: 'Parent',
+            phone: document.getElementById('hhDriverPhoneInput').value.trim(),
+            email: document.getElementById('hhDriverEmailInput').value.trim(),
+            access: 'set_availability',
+            canMessage: true,
+            reminderChannel: 'both'
+          }
+        ]
+      };
+      state.households.push(newHH);
+      solveAllRoutes();
+      e.target.reset();
+      closeHHModal();
+      showToast(`Added ${newHH.name}`);
+      renderAll();
+    });
+
+    // Group Messaging
+    document.querySelectorAll('.msg-template-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!canMessageGroup()) return;
+        document.getElementById('groupMessageInput').value = btn.dataset.text;
+      });
+    });
+
+    document.getElementById('groupMessageForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!canMessageGroup()) return;
+      const body = document.getElementById('groupMessageInput').value.trim();
+      if (!body) return;
+      if (state.api.enabled) {
+        try {
+          await apiRequest(`/groups/${state.api.groupId}/messages`, {
+            method: 'POST',
+            body: JSON.stringify({ body })
+          });
+        } catch (err) {
+          showToast(`Send failed: ${err.message}`);
+          return;
+        }
+      }
+      const active = getActiveMember();
+      const members = getAllMembers();
+      const smsCount = members.filter(m => m.reminderChannel === 'sms' || m.reminderChannel === 'both').length;
+      const emailCount = members.filter(m => m.reminderChannel === 'email' || m.reminderChannel === 'both').length;
+
+      state.messages.unshift({
+        id: 'msg_' + Date.now(),
+        senderName: active.name,
+        senderRole: `${active.householdName} • ${active.role}`,
+        timestamp: 'Just now',
+        body,
+        deliverySummary: { sms: smsCount, email: emailCount }
+      });
+      document.getElementById('groupMessageInput').value = '';
+      showToast(`Message sent to group (${smsCount} SMS, ${emailCount} Email)`);
+      renderMessages();
+    });
+
+    // Schedule & Categories
+    document.getElementById('addCategoryForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('catNameInput').value.trim();
+      if (!name) return;
+      state.categories.push({
+        id: 'cat_' + Date.now(),
+        name,
+        color: 'indigo',
+        arrivalBuffer: parseInt(document.getElementById('catArriveInput').value, 10) || 15,
+        pickupBuffer: parseInt(document.getElementById('catPickupInput').value, 10) || 10
+      });
+      e.target.reset();
+      showToast(`Added category "${name}"`);
+      renderAll();
+    });
+
+    document.getElementById('addEventForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!canEditSchedule()) {
+        showToast('View-only members cannot add schedule dates.');
+        return;
+      }
+      const ev = {
+        id: 'ev_' + Date.now(),
+        title: document.getElementById('evTitleInput').value.trim(),
+        categoryId: document.getElementById('evCategorySelect').value,
+        date: document.getElementById('evDateInput').value,
+        start: document.getElementById('evStartInput').value,
+        end: document.getElementById('evEndInput').value,
+        venue: document.getElementById('evVenueInput').value.trim()
+      };
+      state.events.push(ev);
+      solveAllRoutes();
+      e.target.reset();
+      showToast(`Added "${ev.title}"`);
+      renderAll();
+    });
+
+    document.getElementById('eventsList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action="delete-event"]');
+      if (!btn || btn.disabled) return;
+      state.events = state.events.filter(ev => ev.id !== btn.dataset.ev);
+      solveAllRoutes();
+      showToast('Removed event from schedule');
+      renderAll();
+    });
+
+    // Initial Boot
+    solveAllRoutes();
+    renderAll();
+  </script>
+</body>
+</html>
