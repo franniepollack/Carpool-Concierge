@@ -37,6 +37,9 @@
         <div class="flex items-center gap-1.5 bg-slate-100 rounded-xl px-2.5 py-1.5 border border-slate-200">
           <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 hidden sm:inline">Group:</span>
           <select id="groupSwitcherSelect" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1"></select>
+          <button type="button" id="openDeleteGroupModalBtn" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed transition" title="Delete current group">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
       </div>
 
@@ -475,6 +478,29 @@
           <button type="submit" id="submitNewGroupBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Create Group</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete Group -->
+  <div id="deleteGroupModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600"></i>
+          Delete Carpool Group?
+        </h3>
+        <button type="button" id="closeDeleteGroupModalBtn" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="deleteGroupMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      <p class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+        This permanently deletes all households, drivers, categories, events, routes, and message history for this group.
+      </p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="cancelDeleteGroupBtn" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+        <button type="button" id="confirmDeleteGroupBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Delete Permanently</button>
+      </div>
     </div>
   </div>
 
@@ -1068,6 +1094,8 @@
 
       document.getElementById('viewOnlyBanner').classList.toggle('hidden', canEditSchedule());
       document.getElementById('autoAssignBtn').disabled = !canEditSchedule();
+      const delGrpBtn = document.getElementById('openDeleteGroupModalBtn');
+      if (delGrpBtn) delGrpBtn.disabled = !canEditSchedule();
       const dot = document.getElementById('apiStatusDot');
       const lbl = document.getElementById('apiStatusLabel');
       if (state.api.enabled) {
@@ -1821,6 +1849,75 @@
         closeNewGroupModal();
         showToast(`Created "${groupName}" locally (Demo Mode)!`);
         renderAll();
+      }
+    });
+
+    // Delete Group Modal
+    const closeDeleteGroupModal = () => document.getElementById('deleteGroupModal').classList.add('hidden');
+    document.getElementById('closeDeleteGroupModalBtn').addEventListener('click', closeDeleteGroupModal);
+    document.getElementById('cancelDeleteGroupBtn').addEventListener('click', closeDeleteGroupModal);
+    document.getElementById('openDeleteGroupModalBtn').addEventListener('click', () => {
+      if (!canEditSchedule()) {
+        showToast('View-only members cannot delete a group.');
+        return;
+      }
+      const cur = (state.groups || []).find(g => g.id === state.activeGroupId);
+      const name = cur ? cur.name : 'this group';
+      const code = cur && cur.inviteCode ? ` (${cur.inviteCode})` : '';
+      document.getElementById('deleteGroupMessage').textContent = `Are you sure you want to delete "${name}"${code}?`;
+      document.getElementById('deleteGroupModal').classList.remove('hidden');
+    });
+
+    document.getElementById('confirmDeleteGroupBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('confirmDeleteGroupBtn');
+      const cur = (state.groups || []).find(g => g.id === state.activeGroupId);
+      if (!cur) { closeDeleteGroupModal(); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Deleting...';
+      try {
+        if (state.api.enabled && state.api.groupId) {
+          await apiRequest(`/groups/${state.api.groupId}`, { method: 'DELETE' });
+        }
+        state.groups = state.groups.filter(g => g.id !== cur.id);
+        try {
+          localStorage.setItem('carpoolsync_groups_meta', JSON.stringify(
+            state.groups.map(g => ({ id: g.id, name: g.name, season: g.season, inviteCode: g.inviteCode, api: g.api }))
+          ));
+        } catch (_) {}
+
+        closeDeleteGroupModal();
+        showToast(`Deleted "${cur.name}"`);
+
+        if (state.groups.length > 0) {
+          const next = state.groups[0];
+          state.activeGroupId = null;
+          await switchToGroup(next.id);
+        } else {
+          state.activeGroupId = null;
+          state.api = { enabled: false, baseUrl: state.api.baseUrl || '', groupId: '', jwt: '', memberId: '' };
+          state.households = [];
+          state.events = [];
+          state.preferences = {};
+          state.assignments = {};
+          state.messages = [];
+          initGroupRegistry();
+          const first = state.groups[0];
+          state.activeGroupId = first.id;
+          state.categories = first.categories;
+          state.households = first.households;
+          state.events = first.events;
+          state.preferences = first.preferences;
+          state.messages = first.messages;
+          state.activeMemberId = first.activeMemberId;
+          solveAllRoutes();
+          renderAll();
+        }
+      } catch (err) {
+        showToast(`Delete failed: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Delete Permanently';
       }
     });
 

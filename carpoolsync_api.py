@@ -892,6 +892,22 @@ def create_group(payload: GroupCreateRequest):
     )
 
 
+@app.delete("/groups/{group_id}")
+def delete_group(group_id: UUID, member: Dict[str, Any] = Depends(require_set_availability)):
+    if member["group_id"] != group_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only delete a carpool group you belong to.",
+        )
+    with get_db() as (conn, cur):
+        cur.execute("DELETE FROM groups WHERE id = %s RETURNING id, name", (group_id,))
+        deleted = cur.fetchone()
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Group not found.")
+        conn.commit()
+    return {"deleted": True, "group_id": str(deleted["id"]), "name": deleted["name"]}
+
+
 class InviteJoinRequest(BaseModel):
     invite_code: str = Field(..., min_length=3, max_length=32)
     contact: str = Field(..., description="Member email address or phone number")
