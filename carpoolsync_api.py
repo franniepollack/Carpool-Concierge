@@ -797,6 +797,101 @@ def send_event_reminders(event_id: UUID, _: Dict[str, Any] = Depends(require_set
     return _dispatch_to_group(ev["group_id"], body, f"CarpoolSync Reminder: {ev['title']}", None, "reminder")
 
 
+class GroupCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    season_label: Optional[str] = None
+    invite_code: Optional[str] = Field(default=None, max_length=32)
+    household_name: str = Field(..., min_length=2, max_length=120)
+    address: str = Field(..., min_length=2, max_length=240)
+    kids: List[str] = Field(default_factory=list)
+    passenger_seats: int = Field(default=4, ge=1, le=12)
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    reminder_channel: ReminderChannel = "both"
+
+
+class GroupCreateResponse(BaseModel):
+    group_id: UUID
+    group_name: str
+    invite_code: str
+    household_id: UUID
+    member_id: UUID
+    full_name: str
+
+
+@app.post("/groups", response_model=GroupCreateResponse, status_code=201)
+def create_group(payload: GroupCreateRequest):
+    raw_code = (payload.invite_code or "").strip().upper()
+    with get_db() as (conn, cur):
+        if raw_code:
+            cur.execute("SELECT id FROM groups WHERE upper(invite_code) = %s", (raw_code,))
+            if cur.fetchone():
+                raise HTTPException(status_code=409, detail="That invite code is already taken. Try another.")
+            cur.execute(
+                """
+                INSERT INTO groups (name, season_label, invite_code)
+                VALUES (%s, %s, %s)
+                RETURNING id, name, invite_code
+                """,
+                (payload.name.strip(), payload.season_label, raw_code),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO groups (name, season_label)
+                VALUES (%s, %s)
+                RETURNING id, name, invite_code
+                """,
+                (payload.name.strip(), payload.season_label),
+            )
+        grp = cur.fetchone()
+
+        # Seed default categories so new groups can immediately add events
+        cur.execute(
+            """
+            INSERT INTO categories (group_id, name, color, arrival_buffer_min, pickup_buffer_min)
+            VALUES
+              (%s, 'Practice', 'blue', 10, 5),
+              (%s, 'Game', 'emerald', 25, 10)
+            """,
+            (grp["id"], grp["id"]),
+        )
+
+        cur.execute(
+            """
+            INSERT INTO households (group_id, name, address, kids, passenger_seats)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (grp["id"], payload.household_name.strip(), payload.address.strip(), payload.kids, payload.passenger_seats),
+        )
+        hh = cur.fetchone()
+
+        cur.execute(
+            """
+            INSERT INTO members (
+              household_id, group_id, full_name, role_label, phone, email,
+              access_role, can_message, reminder_channel
+            )
+            VALUES (%s, %s, %s, 'Parent', %s, %s, 'set_availability', TRUE, %s)
+            RETURNING id, full_name
+            """,
+            (hh["id"], grp["id"], payload.full_name.strip(), payload.phone, payload.email, payload.reminder_channel),
+        )
+        mem = cur.fetchone()
+        conn.commit()
+
+    return GroupCreateResponse(
+        group_id=grp["id"],
+        group_name=grp["name"],
+        invite_code=grp["invite_code"],
+        household_id=hh["id"],
+        member_id=mem["id"],
+        full_name=mem["full_name"],
+    )
+
+
 class InviteJoinRequest(BaseModel):
     invite_code: str = Field(..., min_length=3, max_length=32)
     contact: str = Field(..., description="Member email address or phone number")

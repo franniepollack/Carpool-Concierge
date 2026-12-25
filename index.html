@@ -27,18 +27,25 @@
   <!-- Top App Bar -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
-          <i data-lucide="car" class="w-5 h-5"></i>
-        </div>
-        <div>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="car" class="w-5 h-5"></i>
+          </div>
           <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-tight">CarpoolSync</h1>
-          <p class="text-xs text-slate-500">U10 Eagles Soccer • Fall/Winter</p>
+        </div>
+        <div class="flex items-center gap-1.5 bg-slate-100 rounded-xl px-2.5 py-1.5 border border-slate-200">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 hidden sm:inline">Group:</span>
+          <select id="groupSwitcherSelect" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1"></select>
         </div>
       </div>
 
       <!-- Active Member Switcher & API Connection -->
       <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="openNewGroupModalBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white flex items-center gap-1.5 transition shadow-sm">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          New Group
+        </button>
         <button type="button" id="openApiModalBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition">
           <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
           <span id="apiStatusLabel">Demo Mode</span>
@@ -407,6 +414,70 @@
     </div>
   </div>
 
+  <!-- Modal: Create New Carpool Group -->
+  <div id="newGroupModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Create New Carpool Group</h3>
+        <button type="button" id="closeNewGroupModalBtn" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">Creates a brand-new group with your family as the admin driver (`Set Availability` + `Can Message`). Leave API Base URL blank to test in Demo Mode.</p>
+      <form id="newGroupForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">API Base URL (optional for Demo Mode)</label>
+          <input type="url" id="ngApiUrlInput" placeholder="https://carpoolsync-api.onrender.com" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Group Name</label>
+            <input type="text" id="ngNameInput" required placeholder="e.g., U12 Sharks Baseball" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Season (optional)</label>
+            <input type="text" id="ngSeasonInput" placeholder="e.g., Spring 2027" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Invite Code (optional — auto-generated if blank)</label>
+          <input type="text" id="ngInviteCodeInput" placeholder="e.g., SHARKS-2027" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm uppercase font-semibold" />
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Household</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" id="ngHouseholdInput" required placeholder="Family Name (e.g., Smith Family)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            <input type="text" id="ngKidsInput" required placeholder="Kids (comma-separated)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input type="text" id="ngAddressInput" required placeholder="Home Address" class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            <input type="number" id="ngSeatsInput" value="4" min="1" max="12" placeholder="Seats" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Driver Profile</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" id="ngFullNameInput" required placeholder="Your Full Name" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            <select id="ngReminderInput" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+              <option value="both">Reminders: SMS &amp; Email</option>
+              <option value="sms">Reminders: Text (SMS)</option>
+              <option value="email">Reminders: Email</option>
+              <option value="none">Reminders: Off</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="email" id="ngEmailInput" required placeholder="you@example.com" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            <input type="text" id="ngPhoneInput" placeholder="+15551234567" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelNewGroupModalBtn" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+          <button type="submit" id="submitNewGroupBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Create Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
@@ -554,6 +625,14 @@
     async function syncFromBackend() {
       const data = await apiRequest(`/groups/${state.api.groupId}/bootstrap`);
       if (!data) return;
+      if (data.group && data.group.name) {
+        upsertActiveGroupMeta({
+          id: data.group.id,
+          name: data.group.name,
+          season: data.group.season_label || '',
+          inviteCode: data.group.invite_code || ''
+        });
+      }
       if (Array.isArray(data.households) && data.households.length > 0) {
         state.households = data.households.map(h => ({
           id: h.id,
@@ -803,7 +882,174 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
+    // --- MULTI-GROUP MANAGEMENT ---
+    function makeEmptySnapshot(meta) {
+      return {
+        id: meta.id,
+        name: meta.name,
+        season: meta.season || '',
+        inviteCode: meta.inviteCode || '',
+        api: { ...state.api },
+        activeMemberId: state.activeMemberId,
+        categories: JSON.parse(JSON.stringify(state.categories)),
+        households: JSON.parse(JSON.stringify(state.households)),
+        events: JSON.parse(JSON.stringify(state.events)),
+        preferences: JSON.parse(JSON.stringify(state.preferences)),
+        assignments: JSON.parse(JSON.stringify(state.assignments)),
+        messages: JSON.parse(JSON.stringify(state.messages))
+      };
+    }
+
+    function initGroupRegistry() {
+      if (state.groups && state.groups.length > 0) return;
+      const g1 = makeEmptySnapshot({ id: 'grp_eagles', name: 'U10 Eagles Soccer', season: 'Fall/Winter', inviteCode: 'EAGLES-U10' });
+      const g2 = {
+        id: 'grp_swim',
+        name: 'Westside Swim Team',
+        season: 'Winter 2027',
+        inviteCode: 'SWIM-2027',
+        api: { enabled: false, baseUrl: '', groupId: '', jwt: '', memberId: '' },
+        activeMemberId: 'm_kim_hannah',
+        categories: [
+          { id: 'cat_swim_prac', name: 'Practice', color: 'blue', arrivalBuffer: 10, pickupBuffer: 5 },
+          { id: 'cat_swim_meet', name: 'Swim Meet', color: 'emerald', arrivalBuffer: 30, pickupBuffer: 15 }
+        ],
+        households: [
+          {
+            id: 'hh_kim',
+            name: 'Kim Family',
+            address: '210 Harbor Rd',
+            kids: ['Ethan'],
+            seats: 4,
+            drivesCompleted: 2,
+            ridesReceived: 2,
+            distanceMin: 9,
+            members: [
+              { id: 'm_kim_hannah', name: 'Hannah Kim', role: 'Mom', phone: '555-0201', email: 'hannah.kim@example.com', access: 'set_availability', canMessage: true, reminderChannel: 'both' }
+            ]
+          },
+          {
+            id: 'hh_davis',
+            name: 'Davis Family',
+            address: '45 Pine St',
+            kids: ['Chloe'],
+            seats: 5,
+            drivesCompleted: 1,
+            ridesReceived: 2,
+            distanceMin: 7,
+            members: [
+              { id: 'm_davis_ben', name: 'Ben Davis', role: 'Dad', phone: '555-0205', email: 'ben.davis@example.com', access: 'set_availability', canMessage: true, reminderChannel: 'sms' },
+              { id: 'm_davis_tara', name: 'Tara Davis', role: 'Mom', phone: '555-0206', email: 'tara.davis@example.com', access: 'view_only', canMessage: false, reminderChannel: 'email' }
+            ]
+          }
+        ],
+        events: [
+          { id: 'ev_swim_1', title: 'Morning Lap Practice', categoryId: 'cat_swim_prac', date: '2026-12-29', start: '07:00', end: '08:15', venue: 'Aquatic Center' },
+          { id: 'ev_swim_2', title: 'Saturday Dual Meet', categoryId: 'cat_swim_meet', date: '2027-01-02', start: '09:00', end: '12:00', venue: 'Harbor Pool Complex' }
+        ],
+        preferences: {
+          ev_swim_1: {
+            hh_kim: { attending: true, dropOff: 3, pickUp: 2 },
+            hh_davis: { attending: true, dropOff: 2, pickUp: 3 }
+          },
+          ev_swim_2: {
+            hh_kim: { attending: true, dropOff: 2, pickUp: 2 },
+            hh_davis: { attending: true, dropOff: 3, pickUp: 3 }
+          }
+        },
+        assignments: {},
+        messages: [
+          {
+            id: 'msg_swim_1',
+            senderName: 'Hannah Kim',
+            senderRole: 'Kim Family • Mom',
+            timestamp: 'Today, 8:00 AM',
+            body: 'Don’t forget swim caps and goggles for Saturday’s dual meet!',
+            deliverySummary: { sms: 2, email: 2 }
+          }
+        ]
+      };
+      state.groups = [g1, g2];
+      state.activeGroupId = g1.id;
+    }
+
+    function saveActiveGroupSnapshot() {
+      if (!state.groups || !state.activeGroupId) return;
+      const idx = state.groups.findIndex(g => g.id === state.activeGroupId);
+      if (idx === -1) return;
+      const cur = state.groups[idx];
+      state.groups[idx] = {
+        ...cur,
+        api: { ...state.api },
+        activeMemberId: state.activeMemberId,
+        categories: state.categories,
+        households: state.households,
+        events: state.events,
+        preferences: state.preferences,
+        assignments: state.assignments,
+        messages: state.messages
+      };
+      try {
+        localStorage.setItem('carpoolsync_groups_meta', JSON.stringify(
+          state.groups.map(g => ({ id: g.id, name: g.name, season: g.season, inviteCode: g.inviteCode, api: g.api }))
+        ));
+      } catch (_) {}
+    }
+
+    function upsertActiveGroupMeta(meta) {
+      initGroupRegistry();
+      let idx = state.groups.findIndex(g => g.id === meta.id || (g.api && g.api.groupId && g.api.groupId === meta.id));
+      if (idx === -1) {
+        const snap = makeEmptySnapshot(meta);
+        state.groups.push(snap);
+        state.activeGroupId = snap.id;
+      } else {
+        state.groups[idx] = { ...state.groups[idx], ...meta };
+        state.activeGroupId = state.groups[idx].id;
+      }
+      saveActiveGroupSnapshot();
+    }
+
+    async function switchToGroup(groupId) {
+      if (groupId === state.activeGroupId) return;
+      saveActiveGroupSnapshot();
+      const target = state.groups.find(g => g.id === groupId);
+      if (!target) return;
+      state.activeGroupId = target.id;
+      state.api = { ...target.api };
+      state.activeMemberId = target.activeMemberId;
+      state.categories = target.categories;
+      state.households = target.households;
+      state.events = target.events;
+      state.preferences = target.preferences;
+      state.assignments = target.assignments || {};
+      state.messages = target.messages || [];
+
+      if (state.api.enabled && state.api.baseUrl && state.api.groupId) {
+        try {
+          await syncFromBackend();
+        } catch (err) {
+          showToast(`Sync failed for ${target.name}: ${err.message}`);
+        }
+      } else {
+        solveAllRoutes();
+      }
+      showToast(`Switched to ${target.name}`);
+      renderAll();
+    }
+
+    function renderGroupSwitcher() {
+      initGroupRegistry();
+      const sel = document.getElementById('groupSwitcherSelect');
+      if (!sel) return;
+      sel.innerHTML = state.groups.map(g => {
+        const label = g.inviteCode ? `${g.name} (${g.inviteCode})` : g.name;
+        return `<option value="${g.id}" ${g.id === state.activeGroupId ? 'selected' : ''}>${label}</option>`;
+      }).join('');
+    }
+
     function renderHeader() {
+      renderGroupSwitcher();
       const select = document.getElementById('activeMemberSelect');
       const members = getAllMembers();
       select.innerHTML = members.map(m =>
@@ -1466,8 +1712,125 @@
       renderAll();
     });
 
+    // Create New Group Modal
+    const closeNewGroupModal = () => document.getElementById('newGroupModal').classList.add('hidden');
+    document.getElementById('openNewGroupModalBtn').addEventListener('click', () => {
+      document.getElementById('ngApiUrlInput').value = state.api.baseUrl || '';
+      document.getElementById('newGroupModal').classList.remove('hidden');
+    });
+    document.getElementById('closeNewGroupModalBtn').addEventListener('click', closeNewGroupModal);
+    document.getElementById('cancelNewGroupModalBtn').addEventListener('click', closeNewGroupModal);
+
+    document.getElementById('newGroupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const apiUrl = document.getElementById('ngApiUrlInput').value.trim();
+      const groupName = document.getElementById('ngNameInput').value.trim();
+      const seasonLabel = document.getElementById('ngSeasonInput').value.trim() || null;
+      const inviteCode = document.getElementById('ngInviteCodeInput').value.trim().toUpperCase() || null;
+      const householdName = document.getElementById('ngHouseholdInput').value.trim();
+      const kids = document.getElementById('ngKidsInput').value.split(',').map(s => s.trim()).filter(Boolean);
+      const address = document.getElementById('ngAddressInput').value.trim();
+      const seats = parseInt(document.getElementById('ngSeatsInput').value, 10) || 4;
+      const fullName = document.getElementById('ngFullNameInput').value.trim();
+      const reminderChannel = document.getElementById('ngReminderInput').value;
+      const email = document.getElementById('ngEmailInput').value.trim();
+      const phone = document.getElementById('ngPhoneInput').value.trim() || null;
+
+      if (apiUrl) {
+        const submitBtn = document.getElementById('submitNewGroupBtn');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Creating...';
+        try {
+          const res = await fetch(`${apiUrl.replace(/\/+$/, '')}/groups`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: groupName,
+              season_label: seasonLabel,
+              invite_code: inviteCode,
+              household_name: householdName,
+              address,
+              kids,
+              passenger_seats: seats,
+              full_name: fullName,
+              email,
+              phone,
+              reminder_channel: reminderChannel
+            })
+          });
+          if (!res.ok) {
+            let detail = `HTTP ${res.status}`;
+            try { const err = await res.json(); detail = err.detail || detail; } catch (_) {}
+            throw new Error(detail);
+          }
+          const created = await res.json();
+          saveActiveGroupSnapshot();
+          state.api = { enabled: true, baseUrl: apiUrl, groupId: created.group_id, jwt: '', memberId: created.member_id };
+          state.activeMemberId = created.member_id;
+          upsertActiveGroupMeta({ id: created.group_id, name: created.group_name, season: seasonLabel || '', inviteCode: created.invite_code });
+          await syncFromBackend();
+          e.target.reset();
+          closeNewGroupModal();
+          showToast(`Created "${created.group_name}"! Invite code: ${created.invite_code}`);
+          renderAll();
+        } catch (err) {
+          showToast(`Create group failed: ${err.message}`);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create Group';
+        }
+      } else {
+        saveActiveGroupSnapshot();
+        const grpId = 'grp_' + Date.now();
+        const hhId = 'hh_' + Date.now();
+        const memId = 'm_' + Date.now();
+        const codeDisplay = inviteCode || 'DEMO-' + String(Date.now()).slice(-4);
+        state.api = { enabled: false, baseUrl: '', groupId: '', jwt: '', memberId: '' };
+        state.categories = [
+          { id: 'cat_p_' + Date.now(), name: 'Practice', color: 'blue', arrivalBuffer: 10, pickupBuffer: 5 },
+          { id: 'cat_g_' + Date.now(), name: 'Game', color: 'emerald', arrivalBuffer: 25, pickupBuffer: 10 }
+        ];
+        state.households = [{
+          id: hhId,
+          name: householdName,
+          address,
+          kids,
+          seats,
+          drivesCompleted: 0,
+          ridesReceived: 0,
+          distanceMin: 8,
+          members: [{
+            id: memId,
+            name: fullName,
+            role: 'Parent',
+            phone: phone || '',
+            email,
+            access: 'set_availability',
+            canMessage: true,
+            reminderChannel
+          }]
+        }];
+        state.events = [];
+        state.preferences = {};
+        state.assignments = {};
+        state.messages = [];
+        state.activeMemberId = memId;
+        upsertActiveGroupMeta({ id: grpId, name: groupName, season: seasonLabel || '', inviteCode: codeDisplay });
+        solveAllRoutes();
+        e.target.reset();
+        closeNewGroupModal();
+        showToast(`Created "${groupName}" locally (Demo Mode)!`);
+        renderAll();
+      }
+    });
+
+    document.getElementById('groupSwitcherSelect').addEventListener('change', (e) => {
+      switchToGroup(e.target.value);
+    });
+
     // Initial Boot
     solveAllRoutes();
+    initGroupRegistry();
     renderAll();
   </script>
 </body>
